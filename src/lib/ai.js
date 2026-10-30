@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { AI_MAX_SUBTASKS as MAX_SUBTASKS } from "@/lib/constants";
 
 const MODEL = "claude-opus-5-5";
-export const MAX_SUBTASKS = 8;
 const MAX_TITLE_LENGTH = 120;
 
 const SYSTEM_PROMPT = `You help a project team break a Kanban card into smaller tasks.

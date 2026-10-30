@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AI_MAX_SUBTASKS } from "@/lib/constants";
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Adresse email invalide")),
@@ -45,6 +46,11 @@ export const moveCardSchema = z.object({
   cardId: z.string().min(1),
   toColumnId: z.string().min(1),
   toIndex: z.number().int().min(0),
+});
+
+export const createSubtasksSchema = z.object({
+  cardId: z.string().min(1),
+  titles: z.array(z.string().trim().min(1).max(120)).min(1, "Choisissez au moins une sous-tâche").max(AI_MAX_SUBTASKS),
 });
 
 export const createCommentSchema = z.object({
