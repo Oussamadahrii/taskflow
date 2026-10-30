@@ -151,6 +151,9 @@ export default function KanbanBoard({ boardId, initialColumns, members, currentU
               cards: c.cards.filter((existing) => existing.id !== card.id),
             }))
           }
+          onSubtasksCreated={(cards) =>
+            updateColumn(openCard.columnId, (c) => ({ ...c, cards: [...c.cards, ...cards] }))
+          }
         />
       )}
     </div>
