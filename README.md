@@ -16,6 +16,7 @@ Application web de gestion de projets collaborative, inspirée de Trello : des t
 - **Tableaux Kanban** : création de tableaux, colonnes et cartes
 - **Glisser-déposer** des cartes entre colonnes, au clavier comme à la souris, avec mise à jour optimiste de l'interface
 - **Détails d'une carte** : description, date d'échéance (mise en évidence quand elle est dépassée), responsable choisi parmi les membres de l'espace, fil de commentaires
+- **Assistant IA** : depuis la modale d'une carte, Claude propose un découpage en sous-tâches ; l'utilisateur choisit celles à créer, qui sont ajoutées dans la même colonne (20 suggestions par 24 heures et par utilisateur)
 - **Sécurité** : chaque action serveur vérifie l'appartenance de l'utilisateur à l'espace de travail ; toutes les entrées sont validées avec Zod
 
 ## Stack technique
@@ -27,6 +28,7 @@ Application web de gestion de projets collaborative, inspirée de Trello : des t
 | Base de données | PostgreSQL, [Prisma](https://www.prisma.io) |
 | Authentification | [Auth.js](https://authjs.dev) (NextAuth v5) |
 | Validation | [Zod](https://zod.dev) |
+| IA | [Claude API](https://platform.claude.com/docs) (SDK Anthropic, sorties structurées) |
 | Qualité | Vitest, ESLint, GitHub Actions |
 
 ## Architecture
@@ -36,12 +38,14 @@ src/
 ├── app/
 │   ├── (auth)/            # Connexion, inscription et page d'invitation
 │   ├── (app)/             # Pages protégées : dashboard, tableaux, membres
-│   ├── actions/           # Server Actions (mutations : auth, tableaux, colonnes, cartes, commentaires, invitations)
+│   ├── actions/           # Server Actions (mutations : auth, tableaux, colonnes, cartes, commentaires, invitations, IA)
 │   └── api/auth/          # Routes Auth.js
 ├── components/
 │   └── board/             # Kanban : colonnes, cartes, glisser-déposer, modale
 ├── lib/
 │   ├── access.js          # Contrôle d'accès (vérification des rôles)
+│   ├── ai.js              # Client Claude : prompt, sortie structurée, nettoyage (testé)
+│   ├── ai-quota.js        # Limite d'appels IA sur 24 heures glissantes (testée)
 │   ├── board-utils.js     # Logique pure de réordonnancement (testée)
 │   ├── invitations.js     # Statut d'une invitation : valide, expirée, invalide (testé)
 │   ├── prisma.js          # Client Prisma
@@ -54,7 +58,7 @@ prisma/
 └── seed.js                # Données de démonstration
 ```
 
-**Modèle de données** : `User` ↔ `Membership` (rôle) ↔ `Workspace` → `Board` → `Column` → `Card` → `Comment`, et `Workspace` → `Invitation`
+**Modèle de données** : `User` ↔ `Membership` (rôle) ↔ `Workspace` → `Board` → `Column` → `Card` → `Comment`, `Workspace` → `Invitation`, et `User` → `AiRequest` (quota IA)
 
 **Choix techniques**
 
@@ -62,6 +66,7 @@ prisma/
 - Le glisser-déposer est **optimiste** : l'interface se met à jour immédiatement, puis le serveur réordonne les positions dans une **transaction** ; en cas d'erreur, l'état est restauré.
 - La logique de déplacement des cartes est une **fonction pure** (`lib/board-utils.js`), testée unitairement.
 - Un lien d'invitation contient un **token aléatoire de 256 bits** : le lien est le seul secret. Le rôle `OWNER` ne peut jamais être attribué par un lien, et cette règle est appliquée côté serveur par le schéma Zod.
+- L'assistant IA utilise les **sorties structurées** : l'API garantit un JSON conforme au schéma, puis les titres sont nettoyés (doublons, longueur). Rien n'est créé sans validation de l'utilisateur, et chaque appel est compté **avant** de joindre Claude, pour qu'une requête qui échoue ne puisse pas être répétée gratuitement.
 
 ## Lancer le projet en local
 
@@ -74,6 +79,7 @@ npm install
 # 2. Configurer l'environnement
 cp .env.example .env
 # puis générer un secret : npx auth secret
+# et, pour l'assistant IA, renseigner ANTHROPIC_API_KEY
 
 # 3. Démarrer PostgreSQL (si vous utilisez Docker)
 docker compose up -d
@@ -111,7 +117,9 @@ Ouvrez [http://localhost:3000](http://localhost:3000) et connectez-vous avec le 
 - [x] Commentaires sur les cartes
 - [ ] Synchronisation en temps réel (service hébergé type Pusher, compatible avec Vercel)
 - [ ] Connexion avec Google
-- [ ] Assistant IA : découpage de tâches, création en langage naturel, résumé hebdomadaire
+- [x] Assistant IA : découpage d'une carte en sous-tâches
+- [ ] Assistant IA : création de cartes en langage naturel
+- [ ] Assistant IA : résumé hebdomadaire
 - [x] Déploiement (Vercel + Neon)
 
 ## Licence

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { deleteCard, updateCard } from "@/app/actions/cards";
 import CardComments from "./CardComments";
+import CardSubtasks from "./CardSubtasks";
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 disabled:bg-slate-50";
@@ -11,7 +12,16 @@ function toDateInput(date) {
   return date ? new Date(date).toISOString().slice(0, 10) : "";
 }
 
-export default function CardModal({ card, members, currentUser, canEdit, onClose, onSaved, onDeleted }) {
+export default function CardModal({
+  card,
+  members,
+  currentUser,
+  canEdit,
+  onClose,
+  onSaved,
+  onDeleted,
+  onSubtasksCreated,
+}) {
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description ?? "");
   const [dueDate, setDueDate] = useState(toDateInput(card.dueDate));
@@ -131,6 +141,7 @@ export default function CardModal({ card, members, currentUser, canEdit, onClose
             </div>
           </div>
         </form>
+        {canEdit && <CardSubtasks cardId={card.id} onCreated={onSubtasksCreated} />}
         <CardComments cardId={card.id} canComment={canEdit} currentUser={currentUser} />
       </div>
     </div>

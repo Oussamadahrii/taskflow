@@ -25,6 +25,7 @@ model User {
   cards        Card[]       @relation("CardAssignee")
   invitations  Invitation[]
   comments     Comment[]
+  aiRequests   AiRequest[]
 }
 
 model Workspace {
@@ -111,4 +112,16 @@ model Invitation {
 
   createdById String
   createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+}
+
+// One row per call to the AI assistant, used to cap usage per user.
+model AiRequest {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The quota counts one user's rows over the last 24 hours.
+  @@index([userId, createdAt])
 }
