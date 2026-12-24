@@ -1,0 +1,20 @@
+# Rebuilt inside the image
+node_modules
+.next
+
+# Secrets never go into the image: they are passed when the container starts
+.env*
+!.env.example
+
+# Not needed to build or run the app
+.git
+.github
+.claude
+.vercel
+coverage
+docs
+tests
+*.md
+Dockerfile
+.dockerignore
+docker-compose.yml
