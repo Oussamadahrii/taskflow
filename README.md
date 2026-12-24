@@ -30,6 +30,7 @@ Application web de gestion de projets collaborative, inspirée de Trello : des t
 | Validation | [Zod](https://zod.dev) |
 | IA | [Claude API](https://platform.claude.com/docs) (SDK Anthropic, sorties structurées) |
 | Qualité | Vitest, ESLint, GitHub Actions |
+| Conteneurs | Docker (image multi-étapes, sortie standalone de Next.js), Docker Compose |
 
 ## Architecture
 
@@ -67,10 +68,29 @@ prisma/
 - La logique de déplacement des cartes est une **fonction pure** (`lib/board-utils.js`), testée unitairement.
 - Un lien d'invitation contient un **token aléatoire de 256 bits** : le lien est le seul secret. Le rôle `OWNER` ne peut jamais être attribué par un lien, et cette règle est appliquée côté serveur par le schéma Zod.
 - L'assistant IA utilise les **sorties structurées** : l'API garantit un JSON conforme au schéma, puis les titres sont nettoyés (doublons, longueur). Rien n'est créé sans validation de l'utilisateur, et chaque appel est compté **avant** de joindre Claude, pour qu'une requête qui échoue ne puisse pas être répétée gratuitement.
+- L'image Docker est construite en **plusieurs étapes** : seule la sortie *standalone* de Next.js (le serveur et les fichiers qu'il utilise) arrive dans l'image finale, qui tourne avec un utilisateur non-root. Les migrations passent par un service à part, lancé une fois la base prête, et l'application attend qu'elles soient terminées.
 
 ## Lancer le projet en local
 
-**Prérequis** : Node.js 20+ et PostgreSQL (ou Docker)
+### Avec Docker (le plus simple)
+
+**Prérequis** : [Docker Desktop](https://www.docker.com/products/docker-desktop/), rien d'autre (ni Node.js ni PostgreSQL)
+
+```bash
+# 1. Construire et démarrer la base, les migrations et l'application
+docker compose up --build
+
+# 2. Dans un autre terminal, charger les données de démo (une seule fois)
+docker compose run --rm migrate npm run db:seed
+```
+
+Ouvrez [http://localhost:3000](http://localhost:3000) et connectez-vous avec le compte de démo : **demo@taskflow.dev** / **demo1234**
+
+Aucune configuration n'est nécessaire. Si un fichier `.env` existe, `AUTH_SECRET` et `ANTHROPIC_API_KEY` y sont lus ; sans clé API, seul l'assistant IA est indisponible. Les données sont conservées dans un volume Docker : `docker compose down -v` les supprime.
+
+### Sans Docker (développement)
+
+**Prérequis** : Node.js 20+ et PostgreSQL
 
 ```bash
 # 1. Installer les dépendances
@@ -81,8 +101,7 @@ cp .env.example .env
 # puis générer un secret : npx auth secret
 # et, pour l'assistant IA, renseigner ANTHROPIC_API_KEY
 
-# 3. Démarrer PostgreSQL (si vous utilisez Docker)
-docker compose up -d
+# 3. Démarrer PostgreSQL (ou utiliser seulement la base du docker-compose : docker compose up -d db)
 
 # 4. Créer les tables et charger les données de démo
 npm run db:migrate
@@ -92,7 +111,7 @@ npm run db:seed
 npm run dev
 ```
 
-Ouvrez [http://localhost:3000](http://localhost:3000) et connectez-vous avec le compte de démo : **demo@taskflow.dev** / **demo1234**
+Ouvrez [http://localhost:3000](http://localhost:3000) avec le même compte de démo.
 
 ## Scripts
 

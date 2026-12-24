@@ -1,3 +1,14 @@
+# Runs the whole app locally: docker compose up --build
+# Then open http://localhost:3000
+#
+# Values in ${...} come from your shell or from the .env file next to this one.
+# DATABASE_URL is set here on purpose rather than read from .env, so the
+# containers always use their own database and never the one in .env.
+
+x-database: &database
+  DATABASE_URL: postgresql://postgres:postgres@db:5432/taskflow
+  DIRECT_URL: postgresql://postgres:postgres@db:5432/taskflow
+
 services:
   db:
     image: postgres:16-alpine
@@ -9,6 +20,40 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # "Started" is not "ready": the other services wait until it accepts connections.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d taskflow"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment: *database
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: .
+    environment:
+      <<: *database
+      # Local default so the app starts without any setup; never use it in production.
+      AUTH_SECRET: ${AUTH_SECRET:-local-docker-secret-change-me}
+      # Auth.js only trusts the request's host on Vercel unless told to.
+      AUTH_TRUST_HOST: "true"
+      # The address the browser uses. Without it, Auth.js builds its redirects
+      # from the address the server listens on inside the container (0.0.0.0).
+      AUTH_URL: http://localhost:3000
+      # Optional: without a key, everything works except the AI assistant.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

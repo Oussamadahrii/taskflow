@@ -21,3 +21,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Runs in parallel with "check": fails if the Dockerfile no longer builds.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target migrate -t taskflow-migrate .
+      - run: docker build -t taskflow .
