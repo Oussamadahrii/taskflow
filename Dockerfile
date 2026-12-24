@@ -15,6 +15,14 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
 
+# Applies the database migrations, run by docker compose before the app starts.
+# The app image can't do it: the Prisma CLI is a dev dependency, left out of
+# the standalone output. This stage sits before "runner" so that a plain
+# `docker build` still produces the app image, which is the last stage.
+FROM deps AS migrate
+USER node
+CMD ["npx", "prisma", "migrate", "deploy"]
+
 # 2. Build.
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
